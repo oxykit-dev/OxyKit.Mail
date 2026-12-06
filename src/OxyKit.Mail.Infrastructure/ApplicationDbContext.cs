@@ -39,6 +39,11 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             idempotencyIndex.HasFilter("[IdempotencyKey] IS NOT NULL");
         }
 
+        builder.Entity<Message>().HasIndex(m => new { m.Status, m.CreatedAt });
+        builder.Entity<Message>().HasIndex(m => new { m.Status, m.ProcessingStartedAt });
+        builder.Entity<Message>().HasIndex(m => new { m.Status, m.ScheduledFor, m.CreatedAt });
+        builder.Entity<MessageLog>().HasIndex(l => new { l.Status, l.LoggedAt });
+
         // Configure Message-Attachment relationship
         builder
             .Entity<Attachment>()

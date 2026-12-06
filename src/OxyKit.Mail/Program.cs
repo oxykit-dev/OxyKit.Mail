@@ -37,6 +37,13 @@ builder.AddOxyKitMailCors();
 builder.Services.Configure<RequestLimitsSettings>(
     builder.Configuration.GetSection("RequestLimits")
 );
+var requestLimits =
+    builder.Configuration.GetSection("RequestLimits").Get<RequestLimitsSettings>()
+    ?? new RequestLimitsSettings();
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = Math.Max(1024, requestLimits.MaxRequestBodySize);
+});
 
 // Configure API key settings
 builder.Services.Configure<ApiKeySettings>(builder.Configuration.GetSection("ApiKeySettings"));

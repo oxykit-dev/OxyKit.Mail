@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ErrorOr;
 using Microsoft.Extensions.Options;
+using Scriban;
 
 namespace OxyKit.Mail.Features.Templates;
 
@@ -25,6 +27,9 @@ public sealed partial class MailTemplateStore : IMailTemplateStore
     private readonly string _rootPath;
     private readonly MailTemplateOptions _options;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
+    private readonly ConcurrentDictionary<string, CacheEntry> _cache = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     public MailTemplateStore(IOptions<MailTemplateOptions> options, IHostEnvironment environment)
     {
@@ -97,6 +102,58 @@ public sealed partial class MailTemplateStore : IMailTemplateStore
         if (!File.Exists(subjectPath) || !File.Exists(bodyPath))
             return Error.NotFound(description: $"Template '{id}' was not found.");
 
+        if (data is not { ValueKind: JsonValueKind.Object } payload)
+        {
+            return Error.Validation(
+                description: "Field 'data' must be a JSON object when using templateId."
+            );
+        }
+
+        try
+        {
+            var cached = LoadCached(id, subjectPath, bodyPath);
+            if (cached.IsError)
+                return cached.Errors;
+
+            var subject = MailTemplateRenderer
+                .Render(cached.Value.ParsedSubject, payload, htmlEncodeStrings: false)
+                .Trim();
+            if (subject.Length == 0)
+                return Error.Validation(description: "Rendered subject is empty.");
+            if (subject.Contains('\r') || subject.Contains('\n'))
+            {
+                return Error.Validation(
+                    description: "Rendered subject must be a single line."
+                );
+            }
+
+            var body = MailTemplateRenderer.Render(
+                cached.Value.ParsedBody,
+                payload,
+                htmlEncodeStrings: true
+            );
+            return new MailRenderedTemplate(subject, body);
+        }
+        catch (ArgumentException ex)
+        {
+            return Error.Validation(description: ex.Message);
+        }
+    }
+
+    private ErrorOr<CachedPack> LoadCached(string id, string subjectPath, string bodyPath)
+    {
+        var subjectStamp = ReadStamp(subjectPath);
+        var bodyStamp = ReadStamp(bodyPath);
+
+        if (
+            _cache.TryGetValue(id, out var cached)
+            && cached.SubjectStamp == subjectStamp
+            && cached.BodyStamp == bodyStamp
+        )
+        {
+            return cached.Pack;
+        }
+
         var subjectText = File.ReadAllText(subjectPath);
         var bodyText = File.ReadAllText(bodyPath);
         if (subjectText.Length > _options.MaxSubjectChars)
@@ -113,35 +170,27 @@ public sealed partial class MailTemplateStore : IMailTemplateStore
             );
         }
 
-        if (data is not { ValueKind: JsonValueKind.Object } payload)
-        {
-            return Error.Validation(
-                description: "Field 'data' must be a JSON object when using templateId."
-            );
-        }
-
-        try
-        {
-            var subject = MailTemplateRenderer
-                .Render(subjectText, payload, htmlEncodeStrings: false)
-                .Trim();
-            if (subject.Length == 0)
-                return Error.Validation(description: "Rendered subject is empty.");
-            if (subject.Contains('\r') || subject.Contains('\n'))
-            {
-                return Error.Validation(
-                    description: "Rendered subject must be a single line."
-                );
-            }
-
-            var body = MailTemplateRenderer.Render(bodyText, payload, htmlEncodeStrings: true);
-            return new MailRenderedTemplate(subject, body);
-        }
-        catch (ArgumentException ex)
-        {
-            return Error.Validation(description: ex.Message);
-        }
+        var pack = new CachedPack(
+            MailTemplateRenderer.Parse(subjectText),
+            MailTemplateRenderer.Parse(bodyText)
+        );
+        _cache[id] = new CacheEntry(pack, subjectStamp, bodyStamp);
+        return pack;
     }
+
+    private void Invalidate(string templateId) => _cache.TryRemove(templateId, out _);
+
+    private static FileStamp ReadStamp(string path)
+    {
+        var info = new FileInfo(path);
+        return new FileStamp(info.LastWriteTimeUtc.Ticks, info.Length);
+    }
+
+    private readonly record struct FileStamp(long Ticks, long Length);
+
+    private sealed record CachedPack(Template ParsedSubject, Template ParsedBody);
+
+    private sealed record CacheEntry(CachedPack Pack, FileStamp SubjectStamp, FileStamp BodyStamp);
 
     public async Task<ErrorOr<MailTemplateInfo>> SaveFromZipAsync(
         string templateId,
@@ -190,6 +239,7 @@ public sealed partial class MailTemplateStore : IMailTemplateStore
                 if (Directory.Exists(backup))
                     TryDeleteDirectory(backup);
 
+                Invalidate(id);
                 return new MailTemplateInfo(id);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -231,6 +281,7 @@ public sealed partial class MailTemplateStore : IMailTemplateStore
             }
 
             TryDeleteDirectory(dir);
+            Invalidate(id);
             return Result.Success;
         }
         finally

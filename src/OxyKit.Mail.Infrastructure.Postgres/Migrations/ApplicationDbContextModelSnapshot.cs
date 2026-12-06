@@ -261,6 +261,12 @@ namespace OxyKit.Mail.Infrastructure.Postgres.Migrations
                     b.HasIndex("IdempotencyKey")
                         .IsUnique();
 
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.HasIndex("Status", "ProcessingStartedAt");
+
+                    b.HasIndex("Status", "ScheduledFor", "CreatedAt");
+
                     b.ToTable("Messages");
                 });
 
@@ -400,6 +406,8 @@ namespace OxyKit.Mail.Infrastructure.Postgres.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("MessageId");
+
+                    b.HasIndex("Status", "LoggedAt");
 
                     b.ToTable("MessageLogs");
                 });

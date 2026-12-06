@@ -116,7 +116,7 @@ Admin helpers: `POST /api/v1/email/dkim/generate-keys`, `GET /api/v1/email/dkim/
 | Sender | `EmailSenderSettings__MaxRetries` (3), `DelayMs` (2000) |
 | API keys | `ApiKeySettings__MaxAgeInDays` (90), `WarnBeforeExpiryDays` (14), `MaxInactiveTimeInDays` (30) |
 | Rate limit | `RateLimit__{Auth,Email,Api}__{PermitLimit,WindowSeconds,QueueLimit}` |
-| Request size | `RequestLimits__MaxRequestBodySize` (10 MB), `MaxEmailBodySize` / `MaxAttachmentSize` (5 MB) |
+| Request size | `RequestLimits__MaxRequestBodySize` (10 MB → Kestrel); `MaxEmailBodySize` / `MaxAttachmentSize` (5 MB, enforced on send) |
 | CORS | `Cors__AllowedOrigins__0` (e.g. `http://localhost:5173`), `Cors__AllowCredentials` |
 
 ## Mail templates (`MailTemplates`)

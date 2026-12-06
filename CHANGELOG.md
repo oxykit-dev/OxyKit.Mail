@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - `Dockerfile` + `.github/workflows/docker.yml`: multi-arch image `ghcr.io/oxykit-dev/oxykit-mail` (release tags, `edge` from master)
+- Stamp-aware mail template pack cache (parsed Scriban subject + body)
+- Composite indexes on Messages / MessageLogs for queue and dashboard queries
+- Kestrel `MaxRequestBodySize` from `RequestLimits:MaxRequestBodySize`
+
+### Security
+
+- Enforce `MaxEmailBodySize` / `MaxAttachmentSize` on send; reject Subject CRLF; validate Cc/Bcc email lists; attachment basename-only filenames
 
 ## [0.1.7] - 2026-11-06
 

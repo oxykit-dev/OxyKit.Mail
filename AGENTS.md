@@ -21,7 +21,7 @@ Token-efficient map. Prefer this over README / OpenAPI dumps.
 | Identity / users | `src/OxyKit.Mail/Features/Identity/` |
 | API keys | `src/OxyKit.Mail/Features/ApiKeys/` |
 | Send / queue / DKIM / SMTP | `src/OxyKit.Mail/Features/Email/` |
-| Mail template packs | `src/OxyKit.Mail/Features/Templates/` (`subject.txt` + `body.html`; send via `templateId` + `data`) |
+| Mail template packs | `src/OxyKit.Mail/Features/Templates/` (`subject.txt` + `body.html`; stamp-aware Scriban pack cache; send via `templateId` + `data`) |
 | Dashboard / SignalR | `src/OxyKit.Mail/Features/Dashboard/` |
 | Roles / EF | `src/OxyKit.Mail.Infrastructure/AppRoles.cs`, `ApplicationDbContext.cs`, `Entities/` |
 | Migrations | `scripts/AddEfMigration.*.ps1`, provider `Migrations/` |
@@ -80,7 +80,7 @@ Shared libs (NuGet): `OxyKit.Observability` + `OxyKit.OpenTelemetry` — see [Ob
 - JWT Bearer `OnMessageReceived`: accept `access_token` query for paths under `/hubs` (SignalR WebSockets)
 - Bootstrap: anonymous `/setup/*` only when no admin exists
 - Secrets in `.env` / secrets manager — never commit real credentials
-- Strong JWT key (32+); keep rate limits and request size limits on
+- Strong JWT key (32+); keep rate limits and request size limits on (`RequestLimits:MaxRequestBodySize` → Kestrel; `MaxEmailBodySize` / `MaxAttachmentSize` enforced on send; Subject CRLF rejected; Cc/Bcc must be email lists)
 
 ## Add an endpoint
 

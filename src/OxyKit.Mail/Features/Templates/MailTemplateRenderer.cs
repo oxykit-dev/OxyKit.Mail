@@ -11,24 +11,11 @@ namespace OxyKit.Mail.Features.Templates;
 /// </summary>
 internal static class MailTemplateRenderer
 {
-    public static string Render(string templateText, JsonElement data, bool htmlEncodeStrings)
+    public static string Render(string templateText, JsonElement data, bool htmlEncodeStrings) =>
+        Render(Parse(templateText), data, htmlEncodeStrings);
+
+    public static string Render(Template template, JsonElement data, bool htmlEncodeStrings)
     {
-        Template template;
-        try
-        {
-            template = Template.Parse(templateText);
-        }
-        catch (Exception ex)
-        {
-            throw new ArgumentException($"Template parse failed: {Sanitize(ex.Message)}");
-        }
-
-        if (template.HasErrors)
-        {
-            var message = string.Join("; ", template.Messages.Select(m => m.Message));
-            throw new ArgumentException($"Template parse failed: {Sanitize(message)}");
-        }
-
         var scriptObject = new ScriptObject();
         if (data.ValueKind == JsonValueKind.Object)
         {
@@ -49,6 +36,27 @@ internal static class MailTemplateRenderer
         {
             throw new ArgumentException($"Template render failed: {Sanitize(ex.Message)}");
         }
+    }
+
+    public static Template Parse(string templateText)
+    {
+        Template template;
+        try
+        {
+            template = Template.Parse(templateText);
+        }
+        catch (Exception ex)
+        {
+            throw new ArgumentException($"Template parse failed: {Sanitize(ex.Message)}");
+        }
+
+        if (template.HasErrors)
+        {
+            var message = string.Join("; ", template.Messages.Select(m => m.Message));
+            throw new ArgumentException($"Template parse failed: {Sanitize(message)}");
+        }
+
+        return template;
     }
 
     private static object? ToScribanValue(JsonElement element, bool htmlEncodeStrings) =>

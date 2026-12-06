@@ -68,6 +68,28 @@ public sealed class MailTemplateStoreTests : IDisposable
     }
 
     [Fact]
+    public void Render_ReusesParsedTemplatesUntilStampOrInvalidate()
+    {
+        var dir = Path.Combine(_root, "cached");
+        Directory.CreateDirectory(dir);
+        var subjectPath = Path.Combine(dir, "subject.txt");
+        var bodyPath = Path.Combine(dir, "body.html");
+        File.WriteAllText(subjectPath, "Hi {{ name }}");
+        File.WriteAllText(bodyPath, "<p>{{ name }}</p>");
+
+        var store = CreateStore();
+        var data = JsonSerializer.SerializeToElement(new { name = "Ada" });
+        store.Render("cached", data).Value.Subject.Should().Be("Hi Ada");
+
+        // Touch without changing stamps enough... rewrite with same content then change files.
+        File.WriteAllText(subjectPath, "Hey {{ name }}");
+        // Ensure mtime/size change is visible on all filesystems.
+        File.SetLastWriteTimeUtc(subjectPath, DateTime.UtcNow.AddSeconds(2));
+
+        store.Render("cached", data).Value.Subject.Should().Be("Hey Ada");
+    }
+
+    [Fact]
     public void Render_RejectsSubjectLineBreaks()
     {
         var dir = Path.Combine(_root, "subj");
